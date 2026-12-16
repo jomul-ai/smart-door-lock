@@ -313,7 +313,7 @@ app.delete('/api/users/:id',async(req,res)=>{
   catch(_){res.status(400).json({error:'Could not delete user'});}
 });
 app.get('/api/settings',async(req,res)=>{
-  try{const rows=(await db.query('SELECT * FROM settings')).rows;res.json(Object.fromEntries(rows.map(r=>[r.key,r.value]));}
+  try{const rows=(await db.query('SELECT * FROM settings')).rows;res.json(Object.fromEntries(rows.map(r=>[r.key,r.value])));}
   catch(_){res.status(500).json({error:'Could not load settings'});}
 });
 app.put('/api/settings',async(req,res)=>{
