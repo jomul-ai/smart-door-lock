@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#0f1216" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Door" />
+<link rel="manifest" href="/manifest.json" />
+<title>Door</title>
+<style>
+  :root { --bg: #0f1216; --panel: #171b21; --panel2: #1e232b; --line: #2a313b; --text: #e6e9ee; --muted: #8b95a3; --accent: #4f9dff; --ok: #34c38f; --warn: #f2b84b; --bad: #f0616d; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 380px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 22px 22px calc(22px + env(safe-area-inset-bottom)); }
+  .top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .top a { color: var(--accent); text-decoration: none; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+
+  .hero { position: relative; margin: 26px auto 4px; width: 132px; height: 132px; }
+  .hero svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .hero .icon { position: absolute; inset: 14px; border-radius: 50%; display: grid; place-items: center; font-size: 42px; background: var(--panel); border: 1px solid var(--line); transition: .25s; }
+  .hero.ok .icon { background: rgba(52,195,143,.13); border-color: var(--ok); }
+  .hero.bad .icon { background: rgba(240,97,109,.13); border-color: var(--bad); }
+  .hero.shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  #ring { transition: stroke-dashoffset 1s linear; }
+
+  h1 { text-align: center; font-size: 21px; margin: 8px 0 2px; }
+  .status { text-align: center; color: var(--muted); min-height: 22px; font-size: 14.5px; }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); } .status.warn { color: var(--warn); }
+  .countdown { text-align: center; font-size: 40px; font-weight: 650; font-variant-numeric: tabular-nums; margin: 18px 0 4px; }
+  .countdown small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+
+  .dots { display: flex; justify-content: center; gap: 13px; margin: 20px 0; height: 15px; }
+  .dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); transition: .1s; }
+  .dots span.f { background: var(--text); border-color: var(--text); }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; margin-top: auto; }
+  .pad button { height: 64px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 26px; font-weight: 500; cursor: pointer; }
+  .pad button:active { background: var(--panel2); transform: scale(.97); }
+  .pad .fn { font-size: 15px; color: var(--muted); }
+  .big { margin-top: 16px; width: 100%; height: 58px; border-radius: 18px; border: 0; background: var(--accent); color: #fff; font-size: 18px; font-weight: 600; cursor: pointer; }
+  .big:disabled { opacity: .4; }
+  .big.lock { background: var(--text); color: var(--bg); margin-top: auto; height: 64px; font-size: 19px; }
+  .name { margin-top: 14px; text-align: center; font-size: 13px; color: var(--muted); }
+  .name input { background: transparent; border: 0; border-bottom: 1px dashed var(--line); color: var(--text); font: inherit; text-align: center; width: 120px; padding: 2px; }
+  .view { display: none; flex: 1; flex-direction: column; }
+  .view.show { display: flex; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <span class="pill"><span class="dot" id="devDot"></span><span id="devText">Checking…</span></span>
+    <a href="/">Dashboard →</a>
+  </div>
+
+  <div class="hero" id="hero">
+    <svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="62" fill="none" stroke="var(--line)" stroke-width="4" id="ringBg" style="display:none"/><circle id="ring" cx="66" cy="66" r="62" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-dasharray="389.6" stroke-dashoffset="389.6"/></svg>
+    <div class="icon" id="icon">🔒</div>
+  </div>
+  <h1 id="title">Door is locked</h1>
+  <div class="status" id="status">Enter your 6-digit PIN to unlock</div>
+
+  <!-- LOCKED: PIN pad -->
+  <div class="view show" id="viewLocked">
+    <div class="dots" id="dots"></div>
+    <div class="pad" id="pad"></div>
+    <button class="big" id="btnUnlock" disabled>Unlock</button>
+  </div>
+
+  <!-- UNLOCKED: countdown + lock now -->
+  <div class="view" id="viewUnlocked">
+    <div class="countdown"><span id="cd">1:00</span><small>until it locks automatically</small></div>
+    <button class="big lock" id="btnLock">🔒 Lock now</button>
+  </div>
+
+  <div class="name">Shown in history as <input id="name" maxlength="12" placeholder="your name" /></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const PIN_LEN = 6;
+const RING = 389.6;
+let pin = '';
+let busy = false;
+let door = { state: 'LOCKED', autoLockAt: null, autoLockSec: 60, lockedOut: false, online: false, by: '' };
+let messageUntil = 0;     // keep a result message on screen for a few seconds
+
+// name remembered on this phone
+try { $('#name').value = localStorage.getItem('doorName') || ''; } catch {}
+$('#name').oninput = () => { try { localStorage.setItem('doorName', $('#name').value); } catch {} };
+const myName = () => $('#name').value.trim() || 'Phone';
+
+// ---------- keypad ----------
+['1','2','3','4','5','6','7','8','9','clear','0','⌫'].forEach((k) => {
+  const b = document.createElement('button');
+  b.textContent = k === 'clear' ? 'Clear' : k;
+  if (k === 'clear' || k === '⌫') b.className = 'fn';
+  b.onclick = () => press(k);
+  $('#pad').appendChild(b);
+});
+function press(k) {
+  if (busy) return;
+  if (k === 'clear') pin = '';
+  else if (k === '⌫') pin = pin.slice(0, -1);
+  else if (pin.length < PIN_LEN) pin += k;
+  if (navigator.vibrate) navigator.vibrate(10);
+  renderPin();
+}
+function renderPin() {
+  $('#dots').innerHTML = Array.from({ length: PIN_LEN }, (_, i) => `<span class="${i < pin.length ? 'f' : ''}"></span>`).join('');
+  $('#btnUnlock').disabled = busy || pin.length !== PIN_LEN || door.lockedOut || !door.online;
+}
+
+// ---------- screen ----------
+function hero(icon, cls) { $('#icon').textContent = icon; $('#hero').className = 'hero ' + (cls || ''); }
+function text(title, status, cls) { $('#title').textContent = title; $('#status').textContent = status; $('#status').className = 'status ' + (cls || ''); }
+function message(icon, cls, title, status, statusCls, ms = 5000) {
+  hero(icon, cls); text(title, status, statusCls); messageUntil = Date.now() + ms;
+  if (cls === 'bad') { $('#hero').classList.add('shake'); }
+}
+
+function render() {
+  const unlocked = door.state === 'UNLOCKED';
+  $('#viewLocked').classList.toggle('show', !unlocked);
+  $('#viewUnlocked').classList.toggle('show', unlocked);
+  $('#ringBg').style.display = unlocked ? '' : 'none';
+  renderPin();
+  tick();
+  if (Date.now() < messageUntil) return;     // a result message is showing
+  if (!door.online) { hero('📡', 'bad'); text('Lock offline', 'Check the door lock power and WiFi', 'bad'); return; }
+  if (unlocked) { hero('🔓', 'ok'); text('Door is unlocked', door.by ? `Opened by ${door.by}` : 'Tap below to lock it now', 'ok'); return; }
+  if (door.lockedOut) { hero('⛔', 'bad'); text('Locked out', 'Too many wrong PINs. Wait 30 seconds.', 'bad'); return; }
+  hero('🔒', ''); text('Door is locked', 'Enter your 6-digit PIN to unlock');
+}
+
+// countdown + ring while unlocked
+function tick() {
+  const ring = $('#ring');
+  if (door.state !== 'UNLOCKED' || !door.autoLockAt) { ring.style.strokeDashoffset = RING; return; }
+  const left = Math.max(0, (new Date(door.autoLockAt) - Date.now()) / 1000);
+  const s = Math.ceil(left);
+  $('#cd').textContent = left > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Locking…';
+  ring.style.strokeDashoffset = RING * (1 - left / door.autoLockSec);
+}
+setInterval(tick, 1000);
+
+// ---------- talk to the server ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitResult(path, id) {
+  for (let i = 0; i < 32; i++) {
+    await sleep(500);
+    const s = await (await fetch(`${path}/${id}`)).json();
+    if (s.status !== 'pending' && s.status !== 'sent') return s;
+  }
+  return { status: 'timeout' };
+}
+
+$('#btnUnlock').onclick = async () => {
+  if (pin.length !== PIN_LEN || busy) return;
+  busy = true; renderPin();
+  message('⏳', '', 'Unlocking…', 'Waiting for the door to answer', '', 20000);
+  try {
+    const r = await fetch('/api/remote-unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, name: myName() }) });
+    const data = await r.json();
+    pin = '';
+    if (!r.ok) return message('⚠️', 'bad', 'Not sent', data.error, 'bad');
+    const s = await waitResult('/api/remote-unlock', data.id);
+    if (s.status === 'unlocked') { messageUntil = 0; door.state = 'UNLOCKED'; if (navigator.vibrate) navigator.vibrate([40, 60, 40]); await loadState(); return; }
+    if (s.status === 'denied') { if (navigator.vibrate) navigator.vibrate(200); return message('🔒', 'bad', 'Wrong PIN', `${3 - (s.attempt || 0)} tries left before lockout`, 'warn'); }
+    if (s.status === 'locked_out') { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); messageUntil = 0; door.lockedOut = true; return; }
+    message('⚠️', 'bad', 'No answer', 'The lock did not respond. Check its WiFi.', 'bad');
+  } catch {
+    message('⚠️', 'bad', 'Connection error', 'Is your phone on the same WiFi as the server?', 'bad');
+  } finally { busy = false; render(); }
+};
+
+$('#btnLock').onclick = async () => {
+  if (busy) return;
+  busy = true; $('#btnLock').disabled = true; $('#btnLock').textContent = 'Locking…';
+  try {
+    const r = await fetch('/api/remote-lock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: myName() }) });
+    const data = await r.json();
+    if (!r.ok) { message('⚠️', 'bad', 'Not sent', data.error, 'bad'); return; }
+    const s = await waitResult('/api/remote-lock', data.id);
+    if (s.status === 'locked') { door.state = 'LOCKED'; if (navigator.vibrate) navigator.vibrate(60); message('🔒', '', 'Door locked', 'Locked from the app', 'ok', 3000); }
+    else message('⚠️', 'bad', 'No answer', 'The lock did not respond. Check its WiFi.', 'bad');
+  } catch {
+    message('⚠️', 'bad', 'Connection error', 'Is your phone on the same WiFi as the server?', 'bad');
+  } finally {
+    busy = false; $('#btnLock').disabled = false; $('#btnLock').textContent = '🔒 Lock now';
+    await loadState();
+  }
+};
+
+async function loadState() {
+  try {
+    const s = await (await fetch('/api/stats')).json();
+    const d = s.devices[0];
+    door = { state: s.doorState, autoLockAt: s.autoLockAt, autoLockSec: s.autoLockSec, lockedOut: s.lockedOut, online: !!(d && d.online),
+             by: s.doorState === 'UNLOCKED' && s.lastAccess ? s.lastAccess.user_name : '' };
+    $('#devDot').className = 'dot ' + (door.online ? 'ok' : 'bad');
+    $('#devText').textContent = door.online ? 'Lock online' : 'Lock offline';
+  } catch {
+    door.online = false;
+    $('#devDot').className = 'dot bad'; $('#devText').textContent = 'Server unreachable';
+  }
+  render();
+}
+
+// live updates: someone else unlocks with a card, auto-lock happens, etc.
+const es = new EventSource('/api/stream');
+es.addEventListener('door-event', loadState);
+es.addEventListener('device', loadState);
+setInterval(loadState, 15000);
+setInterval(() => { if (messageUntil && Date.now() > messageUntil) { messageUntil = 0; render(); } }, 500);
+loadState();
+</script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Smart Door Lock — Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --panel2: #1e232b; --line: #2a313b;
+    --text: #e6e9ee; --muted: #8b95a3; --accent: #4f9dff;
+    --ok: #34c38f; --warn: #f2b84b; --bad: #f0616d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0 auto 0 0; letter-spacing: .2px; }
+  header h1 span { color: var(--muted); font-weight: 400; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font-size: 12.5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(52,195,143,.18); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(240,97,109,.18); }
+  .dot.warn { background: var(--warn); }
+  main { max-width: 1200px; margin: 0 auto; padding: 22px 24px 60px; }
+  .banner { display: none; margin-bottom: 18px; padding: 12px 16px; border-radius: 10px; background: rgba(240,97,109,.12); border: 1px solid rgba(240,97,109,.45); color: #ffc9ce; font-weight: 500; }
+  .banner.show { display: block; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { background: rgba(240,97,109,.22); } }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .card .value { font-size: 28px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .card .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .card .value.small { font-size: 18px; margin-top: 8px; }
+  .row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-top: 14px; }
+  h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; }
+  .legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  #chart { width: 100%; height: 170px; }
+  .feed { list-style: none; margin: 0; padding: 0; max-height: 205px; overflow: auto; }
+  .feed li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .feed li:last-child { border-bottom: 0; }
+  .feed time { color: var(--muted); font-size: 12px; white-space: nowrap; margin-left: auto; }
+  .tabs { display: flex; gap: 4px; margin: 24px 0 0; border-bottom: 1px solid var(--line); }
+  .tab { background: none; border: 0; color: var(--muted); padding: 10px 14px; font: inherit; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab .count { background: var(--bad); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; margin-left: 4px; display: none; }
+  .panel { display: none; background: var(--panel); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; padding: 16px 18px; }
+  .panel.active { display: block; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  input, select, button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  input:focus, select:focus { outline: 2px solid rgba(79,157,255,.4); border-color: var(--accent); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); }
+  button:hover { filter: brightness(1.12); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:hover td { background: rgba(255,255,255,.02); }
+  .tablewrap { max-height: 520px; overflow: auto; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .b-ok { background: rgba(52,195,143,.14); color: var(--ok); }
+  .b-warn { background: rgba(242,184,75,.14); color: var(--warn); }
+  .b-bad { background: rgba(240,97,109,.16); color: var(--bad); }
+  .b-info { background: rgba(79,157,255,.14); color: var(--accent); }
+  .b-muted { background: var(--panel2); color: var(--muted); }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 30px; text-align: center; }
+  .linkbtn { background: none; border: 0; color: var(--accent); padding: 0; font-size: 12px; }
+  .grid-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 14px; }
+  .setting { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); gap: 14px; }
+  .setting:last-child { border-bottom: 0; }
+  .switch { position: relative; width: 40px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 22px; cursor: pointer; transition: .2s; }
+  .switch span::before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::before { transform: translateX(18px); }
+  #toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 20; }
+  .toast { background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 8px; min-width: 260px; box-shadow: 0 8px 24px rgba(0,0,0,.35); animation: slide .25s ease-out; }
+  .toast.ok { border-left-color: var(--ok); } .toast.warn { border-left-color: var(--warn); } .toast.bad { border-left-color: var(--bad); }
+  @keyframes slide { from { transform: translateY(10px); opacity: 0; } }
+  @media (max-width: 860px) { .stats { grid-template-columns: 1fr 1fr; } .row2 { grid-template-columns: 1fr; } .grid-form { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🔐 Smart Door Lock <span>· Monitoring</span></h1>
+  <a href="/unlock.html" class="pill" style="color:var(--text);text-decoration:none;border-color:var(--accent)">📱 Unlock from phone</a>
+  <span class="pill" id="doorPill"><span class="dot"></span><span>Door: —</span></span>
+  <span class="pill" id="devicePill"><span class="dot"></span><span>Device: —</span></span>
+  <span class="pill" id="livePill"><span class="dot"></span><span>Live</span></span>
+</header>
+
+<main>
+  <div class="banner" id="lockoutBanner">🚨 Lockout active — 3 failed attempts in a row. Keypad and RFID are temporarily blocked.</div>
+
+  <section class="stats">
+    <div class="card"><div class="label">Unlocks today</div><div class="value" id="sUnlock">0</div><div class="sub">RFID + PIN</div></div>
+    <div class="card"><div class="label">Failed attempts today</div><div class="value" id="sFailed">0</div><div class="sub">wrong PIN / unknown card</div></div>
+    <div class="card"><div class="label">Lockouts today</div><div class="value" id="sLockout">0</div><div class="sub">after 3 failed attempts</div></div>
+    <div class="card"><div class="label">Last access</div><div class="value small" id="sLast">—</div><div class="sub" id="sLastSub">no unlocks yet</div></div>
+  </section>
+
+  <section class="row2">
+    <div class="card">
+      <h2>Last 7 days</h2>
+      <div class="legend"><span><i style="background:var(--ok)"></i>Unlocks</span><span><i style="background:var(--warn)"></i>Failed attempts</span><span><i style="background:var(--bad)"></i>Lockouts</span></div>
+      <svg id="chart" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="card">
+      <h2>Live activity</h2>
+      <ul class="feed" id="feed"><li class="muted">Waiting for events…</li></ul>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="access">Access history</button>
+    <button class="tab" data-tab="security">Security events <span class="count" id="secCount">0</span></button>
+    <button class="tab" data-tab="users">Users &amp; cards</button>
+    <button class="tab" data-tab="settings">Notifications &amp; settings</button>
+  </nav>
+
+  <section class="panel active" id="tab-access">
+    <div class="toolbar">
+      <input id="fSearch" placeholder="Search name, card UID…" />
+      <select id="fMethod"><option value="">All methods</option><option>RFID</option><option>PIN</option><option value="APP">Phone app</option></select>
+      <select id="fType"><option value="">All results</option><option value="UNLOCK_SUCCESS">Unlocked</option><option value="ACCESS_DENIED">Denied</option><option value="DOOR_LOCKED">Re-locked</option></select>
+      <a href="/api/export.csv"><button>⬇ Export CSV</button></a>
+    </div>
+    <div class="tablewrap">
+      <table><thead><tr><th>Time (RTC)</th><th>Result</th><th>User</th><th>Method</th><th>Card UID</th><th>Details</th></tr></thead>
+      <tbody id="accessBody"></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-security">
+    <div class="tablewrap">
+      <table><thead><tr><th>Time</th><th>Severity</th><th>Event</th><th>Details</th></tr></thead>
+      <tbody id="securityBody"></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-users">
+    <p class="muted" style="margin-top:0">Give names to RFID cards so the history shows who opened the door. Tip: scan a new card on the lock — it shows up as “Unknown card” in the history, and you can register it from there.</p>
+    <form class="grid-form" id="userForm">
+      <input id="uName" placeholder="Name (e.g. Rara)" required />
+      <input id="uUid" placeholder="Card UID (e.g. A1B2C3D4)" class="mono" />
+      <input id="uNote" placeholder="Note (optional)" />
+      <button class="primary">Add user</button>
+    </form>
+    <table><thead><tr><th>Name</th><th>Card UID</th><th>Note</th><th></th></tr></thead><tbody id="usersBody"></tbody></table>
+  </section>
+
+  <section class="panel" id="tab-settings">
+    <div class="setting"><div><b>Browser notifications</b><div class="muted">Pop-up alerts on this computer while the dashboard is open.</div></div><button id="btnBrowserNotif">Enable</button></div>
+    <div class="setting"><div><b>Telegram notifications</b><div class="muted" id="tgStatus">Checking…</div></div><button id="btnTestTg">Send test</button></div>
+    <div class="setting"><div><b>Notify when the door is unlocked</b></div><label class="switch"><input type="checkbox" data-key="notify_unlock"><span></span></label></div>
+    <div class="setting"><div><b>Notify on every failed attempt</b><div class="muted">Off = only notify when the 3rd attempt triggers a lockout.</div></div><label class="switch"><input type="checkbox" data-key="notify_denied"><span></span></label></div>
+    <div class="setting"><div><b>Notify on lockout (3 failed attempts)</b></div><label class="switch"><input type="checkbox" data-key="notify_lockout"><span></span></label></div>
+    <div class="setting"><div><b>Notify when the device goes offline</b></div><label class="switch"><input type="checkbox" data-key="notify_offline"><span></span></label></div>
+    <div class="setting"><div><b>Clear all history</b><div class="muted">Deletes every event from the database. Users are kept.</div></div><button class="danger" id="btnClear">Clear history</button></div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const api = (url, opt) => fetch(url, opt).then((r) => r.json());
+let settings = {};
+let unseenSecurity = 0;
+
+const LABELS = {
+  UNLOCK_SUCCESS: ['Unlocked', 'b-ok'], ACCESS_DENIED: ['Denied', 'b-warn'], DOOR_LOCKED: ['Re-locked', 'b-muted'],
+  LOCKOUT: ['LOCKOUT', 'b-bad'], LOCKOUT_END: ['Lockout ended', 'b-info'], DEVICE_BOOT: ['Device started', 'b-info'],
+  DEVICE_ONLINE: ['Online', 'b-ok'], DEVICE_OFFLINE: ['Offline', 'b-warn'],
+};
+const SEV = { info: ['Info', 'b-info'], warning: ['Warning', 'b-warn'], critical: ['Critical', 'b-bad'] };
+const badge = ([t, c]) => `<span class="badge ${c}">${esc(t)}</span>`;
+const fmtTime = (e) => e.device_time ? e.device_time.replace('T', ' ') : new Date(e.received_at).toLocaleString();
+const ago = (iso) => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(iso).toLocaleDateString(); };
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach((t) => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + t.dataset.tab));
+  if (t.dataset.tab === 'security') { unseenSecurity = 0; updateSecCount(); }
+});
+function updateSecCount() { const el = $('#secCount'); el.textContent = unseenSecurity; el.style.display = unseenSecurity ? 'inline' : 'none'; }
+
+// ---------- loaders ----------
+async function loadStats() {
+  const s = await api('/api/stats');
+  $('#sUnlock').textContent = s.unlocksToday;
+  $('#sFailed').textContent = s.failedToday;
+  $('#sLockout').textContent = s.lockoutsToday;
+  if (s.lastAccess) {
+    $('#sLast').textContent = s.lastAccess.user_name || 'Unknown';
+    $('#sLastSub').textContent = `${s.lastAccess.method} · ${ago(s.lastAccess.received_at)}`;
+  }
+  const door = $('#doorPill');
+  door.querySelector('.dot').className = 'dot ' + (s.doorState === 'UNLOCKED' ? 'warn' : 'ok');
+  door.lastElementChild.textContent = 'Door: ' + (s.doorState === 'UNLOCKED' ? 'Unlocked' : 'Locked');
+  const d = s.devices[0];
+  const dev = $('#devicePill');
+  dev.querySelector('.dot').className = 'dot ' + (d ? (d.online ? 'ok' : 'bad') : '');
+  dev.lastElementChild.textContent = d ? `Device: ${d.online ? 'Online' : 'Offline'} · ${ago(d.last_seen)}` : 'Device: never connected';
+  $('#lockoutBanner').classList.toggle('show', s.lockedOut);
+  $('#tgStatus').innerHTML = s.telegram ? '<span style="color:var(--ok)">Connected.</span> Alerts go to your Telegram chat.' : 'Not set up — add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the .env file (see README).';
+  drawChart(s.week);
+}
+
+function drawChart(week) {
+  const svg = $('#chart'); const W = svg.clientWidth || 600, H = 170, pb = 22, pt = 18;
+  const max = Math.max(4, ...week.flatMap((d) => [d.unlocks, d.failed, d.lockouts]));
+  const gw = W / week.length, bw = Math.min(16, gw / 4.5);
+  const colors = ['var(--ok)', 'var(--warn)', 'var(--bad)'];
+  let out = '';
+  [0.5, 1].forEach((f) => { const y = pt + (H - pb - pt) * (1 - f); out += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="2" y="${y - 3}" fill="var(--muted)" font-size="10">${Math.round(max * f)}</text>`; });
+  week.forEach((d, i) => {
+    const cx = gw * i + gw / 2;
+    [d.unlocks, d.failed, d.lockouts].forEach((v, j) => {
+      const h = (H - pb - pt) * v / max, x = cx + (j - 1.5) * (bw + 3);
+      out += `<rect x="${x}" y="${H - pb - h}" width="${bw}" height="${Math.max(h, v ? 2 : 0)}" rx="2" fill="${colors[j]}"><title>${v}</title></rect>`;
+    });
+    const day = new Date(d.date).toLocaleDateString(undefined, { weekday: 'short' });
+    out += `<text x="${cx}" y="${H - 6}" fill="var(--muted)" font-size="11" text-anchor="middle">${i === 6 ? 'Today' : day}</text>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = out;
+}
+
+async function loadAccess() {
+  const p = new URLSearchParams({ view: 'access', limit: 500 });
+  if ($('#fMethod').value) p.set('method', $('#fMethod').value);
+  if ($('#fType').value) p.set('type', $('#fType').value);
+  if ($('#fSearch').value) p.set('q', $('#fSearch').value);
+  const rows = await api('/api/events?' + p);
+  $('#accessBody').innerHTML = rows.length ? rows.map((e) => `<tr>
+    <td class="mono">${esc(fmtTime(e))}</td>
+    <td>${badge(LABELS[e.type])}</td>
+    <td>${esc(e.user_name || '—')}${e.user_name === 'Unknown card' && e.uid ? ` <button class="linkbtn" onclick="registerUid('${esc(e.uid)}')">register</button>` : ''}</td>
+    <td>${esc(e.method === 'APP' ? '📱 Phone' : (e.method || '—'))}</td>
+    <td class="mono">${esc(e.uid || '—')}</td>
+    <td class="muted">${esc(e.message)}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">No access records yet.</td></tr>';
+}
+
+async function loadSecurity() {
+  const rows = await api('/api/events?view=security&limit=500');
+  $('#securityBody').innerHTML = rows.length ? rows.map((e) => `<tr>
+    <td class="mono">${esc(fmtTime(e))}</td><td>${badge(SEV[e.severity])}</td><td>${badge(LABELS[e.type])}</td>
+    <td>${esc(e.message)}${e.uid ? ` <span class="mono muted">· card ${esc(e.uid)}</span>` : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No security events. 👍</td></tr>';
+}
+
+async function loadFeed() {
+  const rows = await api('/api/events?limit=12');
+  $('#feed').innerHTML = rows.length ? rows.map(feedItem).join('') : '<li class="muted">Waiting for events…</li>';
+}
+const feedItem = (e) => `<li>${badge(LABELS[e.type])}<span>${esc(e.user_name && e.type !== 'ACCESS_DENIED' ? e.user_name : e.message)}</span><time>${esc(ago(e.received_at))}</time></li>`;
+
+async function loadUsers() {
+  const rows = await api('/api/users');
+  $('#usersBody').innerHTML = rows.length ? rows.map((u) => `<tr><td>${esc(u.name)}</td><td class="mono">${esc(u.rfid_uid || '—')}</td><td class="muted">${esc(u.note || '')}</td>
+    <td style="text-align:right"><button class="danger" onclick="delUser(${u.id})">Remove</button></td></tr>`).join('') : '<tr><td colspan="4" class="empty">No users yet.</td></tr>';
+}
+
+async function loadSettings() {
+  settings = await api('/api/settings');
+  document.querySelectorAll('[data-key]').forEach((el) => el.checked = settings[el.dataset.key] === '1');
+}
+
+// ---------- actions ----------
+$('#userForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const r = await api('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('#uName').value, rfid_uid: $('#uUid').value, note: $('#uNote').value }) });
+  if (r.error) return toast(r.error, 'bad');
+  ev.target.reset(); toast('User added', 'ok'); loadUsers();
+};
+window.delUser = async (id) => { if (!confirm('Remove this user?')) return; await api('/api/users/' + id, { method: 'DELETE' }); loadUsers(); };
+window.registerUid = (uid) => { document.querySelector('[data-tab=users]').click(); $('#uUid').value = uid; $('#uName').focus(); };
+document.querySelectorAll('[data-key]').forEach((el) => el.onchange = () =>
+  api('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [el.dataset.key]: el.checked }) }).then(() => toast('Saved', 'ok')));
+$('#btnTestTg').onclick = async () => { const r = await api('/api/test-notify', { method: 'POST' }); toast(r.ok ? 'Test sent to Telegram' : 'Telegram: ' + r.reason, r.ok ? 'ok' : 'bad'); };
+$('#btnClear').onclick = async () => { if (!confirm('Delete ALL history? This cannot be undone.')) return; await api('/api/events', { method: 'DELETE' }); refreshAll(); };
+$('#btnBrowserNotif').onclick = async () => { const p = await Notification.requestPermission(); updateNotifBtn(); if (p === 'granted') new Notification('Notifications enabled', { body: 'You will be alerted about door activity.' }); };
+function updateNotifBtn() { const b = $('#btnBrowserNotif'); if (!('Notification' in window)) { b.textContent = 'Not supported'; b.disabled = true; return; } b.textContent = Notification.permission === 'granted' ? 'Enabled ✓' : 'Enable'; }
+let searchTimer; ['#fSearch', '#fMethod', '#fType'].forEach((s) => $(s).addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadAccess, 250); }));
+
+function toast(text, kind = '') {
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
+  $('#toasts').appendChild(el); setTimeout(() => el.remove(), 5000);
+}
+function browserNotify(title, body) {
+  if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, tag: title + body });
+}
+
+// ---------- live stream ----------
+function connectLive() {
+  const es = new EventSource('/api/stream');
+  const live = $('#livePill');
+  es.onopen = () => { live.querySelector('.dot').className = 'dot ok'; live.lastElementChild.textContent = 'Live'; };
+  es.onerror = () => { live.querySelector('.dot').className = 'dot bad'; live.lastElementChild.textContent = 'Reconnecting…'; };
+  es.addEventListener('door-event', (m) => {
+    const e = JSON.parse(m.data);
+    if (e.type === 'UNLOCK_SUCCESS') { toast(`🔓 ${e.message}`, 'ok'); if (settings.notify_unlock === '1') browserNotify('Door unlocked', e.message); }
+    if (e.type === 'ACCESS_DENIED') { toast(`⚠️ ${e.message}`, 'warn'); if (settings.notify_denied === '1') browserNotify('Failed attempt', e.message); }
+    if (e.type === 'LOCKOUT') { toast('🚨 ' + e.message, 'bad'); if (settings.notify_lockout === '1') browserNotify('SECURITY ALERT — lockout', e.message); }
+    if (e.type === 'DEVICE_OFFLINE') { toast('📡 ' + e.message, 'warn'); if (settings.notify_offline === '1') browserNotify('Door lock offline', e.message); }
+    if (['ACCESS_DENIED', 'LOCKOUT', 'DEVICE_OFFLINE'].includes(e.type) && !$('#tab-security').classList.contains('active')) { unseenSecurity++; updateSecCount(); }
+    refreshData();
+  });
+  es.addEventListener('device', () => loadStats());
+  es.addEventListener('reset', () => refreshAll());
+}
+
+function refreshData() { loadStats(); loadAccess(); loadSecurity(); loadFeed(); }
+function refreshAll() { refreshData(); loadUsers(); loadSettings(); }
+refreshAll(); updateNotifBtn(); connectLive();
+setInterval(loadStats, 30000);
+window.addEventListener('resize', () => loadStats());
+</script>
+</body>
+</html>

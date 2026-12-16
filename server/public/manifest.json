@@ -1,0 +1,8 @@
+{
+  "name": "Smart Door Lock",
+  "short_name": "Door",
+  "start_url": "/unlock.html",
+  "display": "standalone",
+  "background_color": "#0f1216",
+  "theme_color": "#0f1216"
+}
