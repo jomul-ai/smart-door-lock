@@ -1,6 +1,6 @@
 {
   "name": "smart-door-lock-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Database, API and live dashboard for an Arduino smart door lock",
   "main": "server.js",
   "scripts": {
@@ -8,8 +8,8 @@
     "simulate": "node simulate.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.7.0",
     "dotenv": "^16.4.5",
-    "express": "^4.21.1"
+    "express": "^4.21.1",
+    "pg": "^8.13.1"
   }
 }
