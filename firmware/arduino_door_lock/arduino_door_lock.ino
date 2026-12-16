@@ -48,7 +48,7 @@ const byte MAX_ATTEMPTS = 3;
 const unsigned long LOCKOUT_MS = 30000UL;  // 30 seconds
 const unsigned long UNLOCK_DURATION = 30000UL; // Keep prototype's original 30 seconds
 const int LOCKED_POSITION = 0;
-const int UNLOCKED_POSITION = 90;
+const int UNLOCKED_POSITION = 120;
 
 // Add your own RFID UID(s), uppercase hexadecimal, no spaces.
 // This default UID is the one in the working code you supplied.
