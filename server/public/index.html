@@ -124,13 +124,6 @@
     <h2>Activity log</h2>
     <div class="toolbar">
       <input id="fSearch" type="search" placeholder="Search event or details…" />
-      <select id="fType" aria-label="Event type">
-        <option value="">All events</option>
-        <option value="UNLOCK_SUCCESS">Unlocked</option><option value="ACCESS_DENIED">Denied</option>
-        <option value="DOOR_LOCKED">Locked</option><option value="LOCKOUT">Lockout</option>
-        <option value="LOCKOUT_END">Lockout ended</option><option value="DEVICE_BOOT">Device boot</option>
-        <option value="DEVICE_ONLINE">Device online</option><option value="DEVICE_OFFLINE">Device offline</option>
-      </select>
       <a class="btn" href="/api/export.csv">⬇ Export CSV</a>
     </div>
     <div class="tablewrap">
@@ -241,11 +234,10 @@ const agoSec = (sec) => sec == null ? '—' : ago(new Date(Date.now() - sec * 10
 
 // ---------- activity log ----------
 function filters() {
-  return { q: $('#fSearch').value.trim(), type: $('#fType').value };
+  return { q: $('#fSearch').value.trim() };
 }
 function matches(e) {
   const f = filters();
-  if (f.type && e.type !== f.type) return false;
   // Search only the visible Event label and generic Details text.
   if (f.q && !`${tagLabel(e.type)} ${details(e)}`.toLowerCase().includes(f.q.toLowerCase())) return false;
   return true;
@@ -262,9 +254,8 @@ const NOMATCH_ROW = '<tr><td colspan="3" class="empty">No events match these fil
 let loadToken = 0;
 async function loadLog(append = false) {
   const token = ++loadToken;
-  const f = filters();
   const p = new URLSearchParams({ limit: PAGE });
-  if (f.type) p.set('type', f.type);       // search runs in the browser on generic text only
+  // Search runs in the browser on the generic text only.
   if (append && oldestId != null) p.set('before', oldestId);
   const btn = $('#btnMore');
   btn.disabled = true;
@@ -287,16 +278,14 @@ async function loadLog(append = false) {
 }
 // Re-draw the loaded rows with the current search (search is client-side).
 function render() {
-  const f = filters();
   const shown = loaded.filter(matches);
   const body = $('#logBody');
   body.innerHTML = shown.length ? shown.map((e) => rowHtml(e, false)).join('')
-    : (!loaded.length && !f.type ? EMPTY_ROW : NOMATCH_ROW);
+    : (!loaded.length ? EMPTY_ROW : NOMATCH_ROW);
   $('#btnMore').hidden = !moreAvailable;
 }
 function prependEvent(e) {
   if (seenIds.has(e.id)) return;
-  if ($('#fType').value && e.type !== $('#fType').value) return;
   seenIds.add(e.id);
   loaded.unshift(e);
   if (!matches(e)) return;
@@ -307,7 +296,6 @@ function prependEvent(e) {
 $('#btnMore').onclick = () => loadLog(true);
 let searchTimer;
 $('#fSearch').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 150); });
-$('#fType').addEventListener('input', () => loadLog(false));
 
 // ---------- header status ----------
 function setPill(id, cls, text) {
