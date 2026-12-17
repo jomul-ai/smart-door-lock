@@ -13,6 +13,7 @@ const ADMIN_USERNAME = process.env.ADMIN_USERNAME;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 const OFFLINE_AFTER_SEC = Number(process.env.OFFLINE_AFTER_SEC || 180);
 const AUTO_LOCK_SEC = Number(process.env.AUTO_LOCK_SEC || 60);
+const SERIAL_SILENT_SEC = Number(process.env.SERIAL_SILENT_SEC || 600);
 
 if (!API_KEY || API_KEY === 'change-me-123') throw new Error('Set a unique DEVICE_API_KEY environment variable.');
 if (!ADMIN_USERNAME || !ADMIN_PASSWORD || ADMIN_PASSWORD.length < 16) {
@@ -171,8 +172,27 @@ app.post('/api/events', requireKey, async (req, res) => {
     res.json({ ok: true, saved: saved.length });
   } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
 });
+// Serial-link diagnostics reported by the ESP8266 in its heartbeat (kept in memory).
+// Optional heartbeat fields: heap, uno_lines (lines received from the UNO since boot),
+// last_line (most recent line from the UNO), last_line_age_ms (how long ago it arrived).
+const diagnostics = new Map();
+function recordDiagnostics(deviceId, b) {
+  if (!b || typeof b !== 'object') return;
+  const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+  if (b.uno_lines == null && b.heap == null && b.last_line == null) return;
+  const now = Date.now();
+  const age = num(b.last_line_age_ms);
+  diagnostics.set(deviceId, {
+    heap: num(b.heap),
+    uno_lines: num(b.uno_lines),
+    last_line: b.last_line != null ? String(b.last_line).slice(0, 200) : null,
+    last_line_at: age != null ? new Date(now - age).toISOString() : null,
+    reported_at: new Date(now).toISOString(),
+  });
+}
 app.post('/api/heartbeat', requireKey, async (req, res) => {
   try {
+    recordDiagnostics(req.get('X-Device-Id') || 'door-1', req.body);
     await touchDevice(req.get('X-Device-Id') || 'door-1', req.ip, req.body?.rssi);
     res.json({ ok: true, serverTime: new Date().toISOString() });
   } catch (err) { res.status(500).json({ error: 'Database operation failed' }); }
@@ -252,11 +272,36 @@ app.get('/api/events',async(req,res)=>{
     if(method) where.push(`method = $${params.push(method)}`);
     if(from) where.push(`received_at >= $${params.push(from)}::timestamptz`);
     if(to) where.push(`received_at <= $${params.push(to)}::timestamptz`);
+    if(req.query.before&&Number.isInteger(Number(req.query.before))) where.push(`id < $${params.push(Number(req.query.before))}`);
     if(q) { const p=`%${q}%`; where.push(`(user_name ILIKE $${params.push(p)} OR uid ILIKE $${params.push(p)} OR message ILIKE $${params.push(p)})`); }
     params.push(limit);
     const sql=`SELECT * FROM events ${where.length?'WHERE '+where.join(' AND '):''} ORDER BY id DESC LIMIT $${params.length}`;
     res.json((await db.query(sql,params)).rows);
   } catch (_) { res.status(500).json({error:'Could not load events'}); }
+});
+app.get('/api/diagnostics',async(req,res)=>{
+  try {
+    const dev=(await db.query('SELECT * FROM devices ORDER BY last_seen DESC LIMIT 1')).rows[0]||null;
+    if(!dev) return res.json({serial:'unknown',reason:'Device has never connected'});
+    const d=diagnostics.get(dev.device_id)||null;
+    // Events other than ONLINE/OFFLINE originate from a line the UNO sent over serial.
+    const lastUno=(await db.query("SELECT received_at,type FROM events WHERE device_id=$1 AND type NOT IN ('DEVICE_ONLINE','DEVICE_OFFLINE') ORDER BY id DESC LIMIT 1",[dev.device_id])).rows[0]||null;
+    const lastEventAt=lastUno?new Date(lastUno.received_at).toISOString():null;
+    const lastLineAt=[d?.last_line_at,lastEventAt].filter(Boolean).sort().pop()||null;
+    const ageSec=lastLineAt?Math.round((Date.now()-new Date(lastLineAt))/1000):null;
+    let serial,reason;
+    if(!dev.online){serial='unknown';reason='Device is offline';}
+    else if(d&&d.uno_lines===0){serial='none';reason='The NodeMCU has not received a single line from the UNO since it booted';}
+    else if(ageSec!=null&&ageSec<=SERIAL_SILENT_SEC){serial='ok';reason='UNO is talking to the NodeMCU';}
+    else if(d||lastEventAt){serial='silent';reason=`No line from the UNO for more than ${Math.round(SERIAL_SILENT_SEC/60)} min`;}
+    else {serial='unknown';reason='Firmware does not report serial statistics yet';}
+    res.json({
+      serial,reason,device_id:dev.device_id,online:dev.online,last_seen:dev.last_seen,rssi:dev.rssi,
+      heap:d?.heap??null,uno_lines:d?.uno_lines??null,last_line:d?.last_line??null,
+      last_line_at:lastLineAt,last_line_age_sec:ageSec,reported_at:d?.reported_at??null,
+      silent_after_sec:SERIAL_SILENT_SEC
+    });
+  } catch (_) { res.status(500).json({error:'Could not load diagnostics'}); }
 });
 app.get('/api/stats',async(req,res)=>{
   try {

@@ -6,3 +6,6 @@ node_modules/
 *.db-shm
 *.db-wal
 .DS_Store
+
+# ESP8266 WiFi password + device API key
+firmware/**/secrets.h

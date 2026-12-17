@@ -135,7 +135,7 @@ Keypad keys: type the **6-digit PIN**, which is checked automatically after the 
 ### ESP8266: `firmware/esp8266_bridge/esp8266_bridge.ino`
 1. Add the board URL in **File → Preferences**: `http://arduino.esp8266.com/stable/package_esp8266com_index.json`
 2. Install **esp8266** in Boards Manager. Choose *NodeMCU 1.0* or *Generic ESP8266 Module* (ESP-01).
-3. Edit `WIFI_SSID`, `WIFI_PASS`, `SERVER_URL` (the IP printed by `npm start`) and `API_KEY` (same as `.env`).
+3. Copy `secrets.example.h` to `secrets.h` in the same folder and fill in `SECRET_WIFI_SSID`, `SECRET_WIFI_PASS` and `SECRET_API_KEY` (same as `DEVICE_API_KEY`). `secrets.h` is git-ignored. Then set `SERVER_URL` in the sketch.
 4. **Disconnect the TX/RX wires to the UNO while uploading.**
 
 The laptop and the ESP8266 must be on the **same WiFi network**. If nothing arrives, allow Node.js through the Windows Firewall.
