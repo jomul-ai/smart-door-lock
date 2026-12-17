@@ -46,7 +46,10 @@ function adminAuth(req, res, next) {
   return res.status(401).send('Authentication required');
 }
 app.use((req, res, next) => {
-  if (req.path === '/health' || req.path === '/api/events' ||
+  // Only the device's own calls skip Basic auth (they use X-API-Key instead).
+  // GET/DELETE /api/events are dashboard routes and must stay behind the login.
+  if (req.path === '/health' ||
+      (req.method === 'POST' && req.path === '/api/events') ||
       req.path === '/api/heartbeat' || req.path === '/api/commands/next' ||
       req.path === '/api/commands/result') return next();
   return adminAuth(req, res, next);
@@ -332,12 +335,27 @@ app.get('/api/stats',async(req,res)=>{
     });
   } catch (_) { res.status(500).json({error:'Could not load statistics'}); }
 });
+// Generic, non-identifying details text (kept in step with details() in public/index.html).
+function genericDetails(e) {
+  switch (e.type) {
+    case 'UNLOCK_SUCCESS': return 'Door unlocked';
+    case 'ACCESS_DENIED': return e.attempt != null ? `Access denied (attempt ${e.attempt}/3)` : 'Access denied';
+    case 'DOOR_LOCKED': return 'Door locked';
+    case 'LOCKOUT': return 'Lockout: too many failed attempts';
+    case 'LOCKOUT_END': return 'Lockout ended';
+    case 'DEVICE_BOOT': return 'Door lock started';
+    case 'DEVICE_ONLINE': return 'Door lock is online';
+    case 'DEVICE_OFFLINE': return 'Door lock stopped responding';
+    default: return e.type;
+  }
+}
+// Export leaves out user_name, uid, method and message on purpose.
 app.get('/api/export.csv',async(req,res)=>{
   try {
-    const rows=(await db.query('SELECT * FROM events ORDER BY id DESC')).rows;
-    const cols=['id','received_at','device_time','type','severity','method','user_name','uid','attempt','message','device_id'];
+    const rows=(await db.query('SELECT id,type,attempt,device_time,received_at FROM events ORDER BY id DESC')).rows;
     const esc=v=>v==null?'':`"${String(v).replace(/"/g,'""')}"`;
-    const csv=[cols.join(','),...rows.map(r=>cols.map(c=>esc(r[c])).join(','))].join('\n');
+    const time=r=>r.device_time||(r.received_at?new Date(r.received_at).toISOString():null);
+    const csv=[['id','time','type','details'].join(','),...rows.map(r=>[r.id,time(r),r.type,genericDetails(r)].map(esc).join(','))].join('\n');
     res.set({'Content-Type':'text/csv','Content-Disposition':'attachment; filename="door-events.csv"'});res.send(csv);
   } catch (_) { res.status(500).send('Export failed'); }
 });

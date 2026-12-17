@@ -52,7 +52,7 @@
   tr.fresh td { animation: fresh 2.5s ease-out; }
   @keyframes fresh { from { background: rgba(79,157,255,.16); } }
   .tablewrap { max-height: 65vh; overflow: auto; -webkit-overflow-scrolling: touch; }
-  #logTable { min-width: 760px; }
+  #logTable { min-width: 480px; }
   .nowrap { white-space: nowrap; }
   .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .b-ok { background: rgba(52,195,143,.14); color: var(--ok); }
@@ -123,11 +123,7 @@
   <section class="card">
     <h2>Activity log</h2>
     <div class="toolbar">
-      <input id="fSearch" type="search" placeholder="Search name, card UID, message…" />
-      <select id="fMethod" aria-label="Method">
-        <option value="">All methods</option><option value="RFID">RFID</option><option value="PIN">PIN</option>
-        <option value="APP">APP</option><option value="KEYPAD">KEYPAD</option><option value="AUTO">AUTO</option>
-      </select>
+      <input id="fSearch" type="search" placeholder="Search event or details…" />
       <select id="fType" aria-label="Event type">
         <option value="">All events</option>
         <option value="UNLOCK_SUCCESS">Unlocked</option><option value="ACCESS_DENIED">Denied</option>
@@ -139,8 +135,8 @@
     </div>
     <div class="tablewrap">
       <table id="logTable">
-        <thead><tr><th>Time</th><th>Event</th><th>User</th><th>Method</th><th>Card UID</th><th>Details</th></tr></thead>
-        <tbody id="logBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+        <thead><tr><th>Time</th><th>Event</th><th>Details</th></tr></thead>
+        <tbody id="logBody"><tr><td colspan="3" class="empty">Loading…</td></tr></tbody>
       </table>
     </div>
     <div class="more"><button type="button" id="btnMore" hidden>Load more</button></div>
@@ -187,6 +183,8 @@ const PAGE = 200;
 let settings = {};
 let oldestId = null;
 let seenIds = new Set();
+let loaded = [];          // every event row fetched so far (newest first)
+let moreAvailable = false;
 
 // ---------- event tags ----------
 const TAGS = {
@@ -199,7 +197,22 @@ const TAGS = {
   DEVICE_ONLINE: ['Online', 'b-muted'],
   DEVICE_OFFLINE: ['Offline', 'b-muted'],
 };
+const tagLabel = (type) => (TAGS[type] || [type])[0];
 const tag = (type) => { const [t, c] = TAGS[type] || [type, 'b-muted']; return `<span class="badge ${c}">${esc(t)}</span>`; };
+// Generic, non-identifying details text. The server's message field (which names the user) is never shown.
+function details(e) {
+  switch (e.type) {
+    case 'UNLOCK_SUCCESS': return 'Door unlocked';
+    case 'ACCESS_DENIED': return e.attempt != null ? `Access denied (attempt ${e.attempt}/3)` : 'Access denied';
+    case 'DOOR_LOCKED': return 'Door locked';
+    case 'LOCKOUT': return 'Lockout: too many failed attempts';
+    case 'LOCKOUT_END': return 'Lockout ended';
+    case 'DEVICE_BOOT': return 'Door lock started';
+    case 'DEVICE_ONLINE': return 'Door lock is online';
+    case 'DEVICE_OFFLINE': return 'Door lock stopped responding';
+    default: return String(e.type || '');
+  }
+}
 
 // ---------- time (Asia/Jakarta, dd/mm HH:mm:ss) ----------
 const JKT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -228,39 +241,30 @@ const agoSec = (sec) => sec == null ? '—' : ago(new Date(Date.now() - sec * 10
 
 // ---------- activity log ----------
 function filters() {
-  return { q: $('#fSearch').value.trim(), method: $('#fMethod').value, type: $('#fType').value };
+  return { q: $('#fSearch').value.trim(), type: $('#fType').value };
 }
 function matches(e) {
   const f = filters();
   if (f.type && e.type !== f.type) return false;
-  if (f.method && e.method !== f.method) return false;
-  if (f.q) {
-    const q = f.q.toLowerCase();
-    if (![e.user_name, e.uid, e.message].some((v) => v && String(v).toLowerCase().includes(q))) return false;
-  }
+  // Search only the visible Event label and generic Details text.
+  if (f.q && !`${tagLabel(e.type)} ${details(e)}`.toLowerCase().includes(f.q.toLowerCase())) return false;
   return true;
 }
 function rowHtml(e, fresh) {
-  const user = esc(e.user_name || '—') + (e.user_name === 'Unknown card' && e.uid ? ` <button class="linkbtn" data-register="${esc(e.uid)}">register</button>` : '');
   return `<tr${fresh ? ' class="fresh"' : ''}>
     <td class="mono nowrap">${esc(fmtTime(e))}</td>
     <td>${tag(e.type)}</td>
-    <td class="nowrap">${user}</td>
-    <td class="nowrap">${esc(e.method === 'APP' ? '📱 APP' : (e.method || '—'))}</td>
-    <td class="mono nowrap">${esc(e.uid || '—')}</td>
-    <td class="muted">${esc(e.message || '')}</td></tr>`;
+    <td class="muted">${esc(details(e))}</td></tr>`;
 }
-const EMPTY_ROW = '<tr><td colspan="6" class="empty">No events yet — tap a card or enter a PIN.</td></tr>';
-const NOMATCH_ROW = '<tr><td colspan="6" class="empty">No events match these filters.</td></tr>';
+const EMPTY_ROW = '<tr><td colspan="3" class="empty">No events yet — tap a card or enter a PIN.</td></tr>';
+const NOMATCH_ROW = '<tr><td colspan="3" class="empty">No events match these filters.</td></tr>';
 
 let loadToken = 0;
 async function loadLog(append = false) {
   const token = ++loadToken;
   const f = filters();
   const p = new URLSearchParams({ limit: PAGE });
-  if (f.method) p.set('method', f.method);
-  if (f.type) p.set('type', f.type);
-  if (f.q) p.set('q', f.q);
+  if (f.type) p.set('type', f.type);       // search runs in the browser on generic text only
   if (append && oldestId != null) p.set('before', oldestId);
   const btn = $('#btnMore');
   btn.disabled = true;
@@ -269,32 +273,41 @@ async function loadLog(append = false) {
     if (token !== loadToken) return;            // a newer load started meanwhile
     if (!Array.isArray(rows)) throw new Error(rows.error || 'Could not load events');
     const body = $('#logBody');
-    if (!append) { seenIds = new Set(); body.innerHTML = ''; }
+    if (!append) { seenIds = new Set(); loaded = []; }
     const fresh = rows.filter((e) => !seenIds.has(e.id));
     fresh.forEach((e) => seenIds.add(e.id));
-    body.insertAdjacentHTML('beforeend', fresh.map((e) => rowHtml(e, false)).join(''));
+    loaded.push(...fresh);
     if (rows.length) oldestId = rows[rows.length - 1].id;
-    if (!body.children.length) body.innerHTML = (f.q || f.method || f.type) ? NOMATCH_ROW : EMPTY_ROW;
-    btn.hidden = rows.length < PAGE;
+    moreAvailable = rows.length >= PAGE;
+    render();
   } catch (err) {
-    if (token === loadToken && !append) $('#logBody').innerHTML = `<tr><td colspan="6" class="empty">${esc(err.message)}</td></tr>`;
+    if (token === loadToken && !append) $('#logBody').innerHTML = `<tr><td colspan="3" class="empty">${esc(err.message)}</td></tr>`;
     else toast(err.message, 'bad');
   } finally { btn.disabled = false; }
 }
+// Re-draw the loaded rows with the current search (search is client-side).
+function render() {
+  const f = filters();
+  const shown = loaded.filter(matches);
+  const body = $('#logBody');
+  body.innerHTML = shown.length ? shown.map((e) => rowHtml(e, false)).join('')
+    : (!loaded.length && !f.type ? EMPTY_ROW : NOMATCH_ROW);
+  $('#btnMore').hidden = !moreAvailable;
+}
 function prependEvent(e) {
-  if (seenIds.has(e.id) || !matches(e)) return;
+  if (seenIds.has(e.id)) return;
+  if ($('#fType').value && e.type !== $('#fType').value) return;
   seenIds.add(e.id);
+  loaded.unshift(e);
+  if (!matches(e)) return;
   const body = $('#logBody');
   if (body.querySelector('td.empty')) body.innerHTML = '';
   body.insertAdjacentHTML('afterbegin', rowHtml(e, true));
 }
 $('#btnMore').onclick = () => loadLog(true);
-$('#logBody').addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-register]');
-  if (b) registerUid(b.dataset.register);
-});
 let searchTimer;
-['#fSearch', '#fMethod', '#fType'].forEach((s) => $(s).addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadLog(false), 250); }));
+$('#fSearch').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 150); });
+$('#fType').addEventListener('input', () => loadLog(false));
 
 // ---------- header status ----------
 function setPill(id, cls, text) {
@@ -367,13 +380,6 @@ $('#usersBody').addEventListener('click', async (ev) => {
   await api('/api/users/' + b.dataset.del, { method: 'DELETE' });
   loadUsers();
 });
-function registerUid(uid) {
-  const sec = $('#usersSection');
-  sec.open = true;
-  $('#uUid').value = uid;
-  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  $('#uName').focus({ preventScroll: true });
-}
 document.querySelectorAll('[data-key]').forEach((el) => el.onchange = () =>
   api('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [el.dataset.key]: el.checked }) }).then(() => toast('Saved', 'ok')));
 $('#btnTestTg').onclick = async () => { const r = await api('/api/test-notify', { method: 'POST' }); toast(r.ok ? 'Test sent to Telegram' : 'Telegram: ' + (r.reason || r.error), r.ok ? 'ok' : 'bad'); };
