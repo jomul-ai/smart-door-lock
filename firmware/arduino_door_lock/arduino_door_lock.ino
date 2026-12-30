@@ -81,8 +81,8 @@ byte colPins[COLS] = {6, 7, 8, 9};
 Keypad keypad = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 
 // ===================== STATE =====================
-enum DoorState { IDLE, UNLOCKED, LOCKED_OUT };
-DoorState doorState = IDLE;
+enum DoorState { DOOR_IDLE, UNLOCKED, LOCKED_OUT };
+DoorState doorState = DOOR_IDLE;
 unsigned long stateStarted = 0;
 unsigned long lastScreenUpdate = 0;
 unsigned long lastStateReport = 0;
@@ -181,7 +181,7 @@ void reportState() {
 // ===================== DOOR ACTIONS =====================
 void lockDoor(const char* method, const char* user = "") {
   doorServo.write(LOCKED_POSITION);
-  doorState = IDLE;
+  doorState = DOOR_IDLE;
   clearPIN();
   sendEvent("DOOR_LOCKED", method, "", user, 0, 0);
   reportState();
@@ -242,7 +242,7 @@ void checkRFID() {
   rfid.PICC_HaltA();
   rfid.PCD_StopCrypto1();
 
-  if (doorState != IDLE) return;
+  if (doorState != DOOR_IDLE) return;
 
   for (byte i = 0; i < CARD_COUNT; i++) {
     if (strcasecmp(uid, AUTHORIZED_CARDS[i].uid) == 0) {
@@ -428,7 +428,7 @@ void loop() {
     unsigned long elapsed = millis() - stateStarted;
     if (elapsed >= LOCKOUT_MS) {
       failedAttempts = 0;
-      doorState = IDLE;
+      doorState = DOOR_IDLE;
       sendEvent("LOCKOUT_END");
       reportState();
       showHomeScreen();
@@ -441,7 +441,7 @@ void loop() {
     }
   }
 
-  if (doorState == IDLE) {
+  if (doorState == DOOR_IDLE) {
     char key = keypad.getKey();
     if (key) handleKeypad(key);
 
