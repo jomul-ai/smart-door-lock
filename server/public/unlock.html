@@ -216,6 +216,7 @@ async function loadState() {
 const es = new EventSource('/api/stream');
 es.addEventListener('door-event', loadState);
 es.addEventListener('device', loadState);
+es.addEventListener('state', loadState);
 setInterval(loadState, 15000);
 setInterval(() => { if (messageUntil && Date.now() > messageUntil) { messageUntil = 0; render(); } }, 500);
 loadState();

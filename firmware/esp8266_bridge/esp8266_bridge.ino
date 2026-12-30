@@ -83,6 +83,37 @@ unsigned long unoLines = 0, lastUnoLineAt = 0;
 String lastUnoLine = "";
 bool timeSent = false;
 
+// Last state reported by the UNO ("STATE:LOCKED", "STATE:UNLOCKED:24", "STATE:LOCKOUT:12").
+// Sent to the server with every poll and heartbeat so it can correct a missed event
+// and notice when the UNO stops talking.
+String unoState = "";
+long unoSecs = -1;
+unsigned long unoStateAt = 0;                    // 0 = no STATE line since this board started
+const unsigned long UNO_SILENT_MS = 15000;       // UNO reports every 5 s; 15 s of silence = not responding
+bool unoKnown() { return unoStateAt != 0; }
+bool unoAlive() { return unoKnown() && millis() - unoStateAt < UNO_SILENT_MS; }
+long unoSecsNow() {
+  if (unoSecs < 0) return -1;
+  long left = unoSecs - (long)((millis() - unoStateAt) / 1000);
+  return left < 0 ? 0 : left;
+}
+void parseState(const String& st) {              // "UNLOCKED:24" / "LOCKED" / "LOCKOUT:12"
+  int colon = st.indexOf(':');
+  unoState = colon < 0 ? st : st.substring(0, colon);
+  unoSecs = colon < 0 ? -1 : st.substring(colon + 1).toInt();
+  unoStateAt = millis();
+  if (unoStateAt == 0) unoStateAt = 1;
+}
+void addStateHeaders(HTTPClient& http) {
+  http.addHeader("X-Queue", String(qCount));
+  if (!unoKnown()) return;                       // old UNO firmware: report nothing
+  http.addHeader("X-Controller", unoAlive() ? "1" : "0");
+  if (unoAlive()) {
+    http.addHeader("X-Door-State", unoState);
+    if (unoSecs >= 0) http.addHeader("X-Door-Secs", String(unoSecsNow()));
+  }
+}
+
 // Explains a negative HTTP code: DNS, TLS or plain connection problem.
 void logNetError(const char* path, int code, HTTPClient& http) {
   char sslErr[96] = "";
@@ -135,6 +166,14 @@ String heartbeatJson() {
     b += ",\"last_line\":\"" + jsonEscape(lastUnoLine) + "\"";
     b += ",\"last_line_age_ms\":" + String(millis() - lastUnoLineAt);
   }
+  b += ",\"queue\":" + String(qCount);
+  if (unoKnown()) {
+    b += ",\"controller\":" + String(unoAlive() ? 1 : 0);
+    if (unoAlive()) {
+      b += ",\"door\":\"" + unoState + "\"";
+      if (unoSecs >= 0) b += ",\"secs\":" + String(unoSecsNow());
+    }
+  }
   return b + "}";
 }
 
@@ -166,6 +205,7 @@ void readUno() {
       }
       if (line.startsWith("{")) enqueue(line);
       else if (line.startsWith("RES:")) pendingResult = line;
+      else if (line.startsWith("STATE:")) parseState(line.substring(6));
       line = "";
     } else if (line.length() < 200) {
       line += c;
@@ -252,6 +292,7 @@ void loop() {
     if (http.begin(tls, String(SERVER_URL) + "/api/commands/next")) {
       http.addHeader("X-API-Key", API_KEY);
       http.addHeader("X-Device-Id", DEVICE_ID);
+      addStateHeaders(http);
       http.setTimeout(5000);
       int code = http.GET();
       if (code == 200) {

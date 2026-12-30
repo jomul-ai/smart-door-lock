@@ -21,6 +21,74 @@
   .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(52,195,143,.18); }
   .dot.bad { background: var(--bad); box-shadow: 0 0 0 3px rgba(240,97,109,.18); }
   .dot.warn { background: var(--warn); }
+  .dot.blue { background: var(--accent); box-shadow: 0 0 0 3px rgba(79,157,255,.2); }
+
+  /* door status: green = locked, blue = unlocked, red = access denied / lockout, grey = offline / unknown */
+  .status-card { --c: var(--muted); --cbg: rgba(139,149,163,.10); display: grid; grid-template-columns: auto 1fr auto; gap: 20px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--c); border-radius: 12px; padding: 20px 22px; margin-bottom: 14px; }
+  .status-card[data-color=green] { --c: var(--ok); --cbg: rgba(52,195,143,.13); }
+  .status-card[data-color=blue] { --c: var(--accent); --cbg: rgba(79,157,255,.14); }
+  .status-card[data-color=red] { --c: var(--bad); --cbg: rgba(240,97,109,.15); }
+  .status-card[data-color=red] .status-icon { animation: pulse-icon 1.2s ease-in-out infinite; }
+  @keyframes pulse-icon { 50% { box-shadow: 0 0 0 10px rgba(240,97,109,.15); } }
+  .status-card.flash { animation: card-flash 1.4s ease-out; }
+  .status-card.flash .status-icon { animation: icon-pop .6s ease-out; }
+  @keyframes card-flash { 0% { box-shadow: 0 0 0 0 var(--c); background: var(--cbg); } 100% { box-shadow: 0 0 0 16px transparent; } }
+  @keyframes icon-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .status-icon { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; font-size: 44px; background: var(--cbg); border: 3px solid var(--c); }
+  .status-kicker { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .status-title { font-size: 32px; font-weight: 700; color: var(--c); margin-top: 2px; }
+  .status-sub { font-size: 14px; margin-top: 2px; }
+  .status-note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .status-side { display: grid; grid-template-columns: auto auto; gap: 5px 14px; font-size: 13px; align-items: center; }
+  .status-side .k { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; }
+  .relock { margin-top: 10px; max-width: 420px; display: none; }
+  .relock.show { display: block; }
+  .relock .bar { height: 8px; border-radius: 8px; background: var(--panel2); overflow: hidden; border: 1px solid var(--line); }
+  .relock .bar i { display: block; height: 100%; background: var(--accent); border-radius: 8px; transition: width 1s linear; }
+  .relock small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+  /* big alert when the door locks / unlocks / denies */
+  #spotlight { position: fixed; left: 50%; top: 74px; transform: translate(-50%, -20px); width: min(760px, 94vw); z-index: 30; opacity: 0; pointer-events: none; transition: .3s; }
+  #spotlight.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; cursor: pointer; }
+  .spot { --c: var(--accent); display: flex; align-items: center; gap: 18px; padding: 18px 22px; border-radius: 14px; background: var(--panel); border: 2px solid var(--c);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 18%, transparent), 0 18px 40px rgba(0,0,0,.5); position: relative; overflow: hidden; }
+  .spot.k-lock { --c: var(--ok); } .spot.k-unlock { --c: var(--accent); } .spot.k-deny { --c: var(--bad); }
+  .spot .ic { font-size: 46px; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 16%, transparent); flex: none; }
+  .spot .tt { font-size: 26px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--c); }
+  .spot .ss { font-size: 15px; margin-top: 2px; }
+  .spot .tm { margin-left: auto; text-align: right; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .spot .tm b { display: block; color: var(--text); font-size: 20px; font-variant-numeric: tabular-nums; }
+  .spot .life { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--c); animation: life 7s linear forwards; }
+  @keyframes life { from { width: 100%; } to { width: 0; } }
+
+  /* door openings: each unlock paired with the lock that followed */
+  .sessions h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .sessions h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .sess { display: grid; grid-template-columns: 1fr 34px 1fr auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .sess:last-child { border-bottom: 0; }
+  .sess .side { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .sess .ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; flex: none; }
+  .sess .u .ico { background: rgba(79,157,255,.15); border: 1px solid var(--accent); }
+  .sess .l .ico { background: rgba(52,195,143,.15); border: 1px solid var(--ok); }
+  .sess .l.open .ico { background: var(--panel2); border: 1px dashed var(--accent); }
+  .sess .t { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .sess .w { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sess .arrow { color: var(--muted); text-align: center; }
+  .sess .dur { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: var(--panel2); color: var(--muted); white-space: nowrap; }
+  .sess .dur.open { background: rgba(79,157,255,.15); color: var(--accent); font-weight: 600; }
+
+  /* activity log: what happened to the door, at a glance */
+  .evt { display: flex; align-items: center; gap: 9px; }
+  .evt .ei { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 16px; flex: none; background: var(--panel2); }
+  .evt b { font-size: 13.5px; white-space: nowrap; }
+  .k-unlock .ei { background: rgba(79,157,255,.16); } .k-unlock .evt b { color: var(--accent); }
+  .k-lock .ei { background: rgba(52,195,143,.16); } .k-lock .evt b { color: var(--ok); }
+  .k-deny .ei { background: rgba(240,97,109,.18); } .k-deny .evt b { color: var(--bad); }
+  tr.k-unlock td { background: rgba(79,157,255,.05); } tr.k-unlock td:first-child { box-shadow: inset 4px 0 var(--accent); }
+  tr.k-lock td { background: rgba(52,195,143,.04); } tr.k-lock td:first-child { box-shadow: inset 4px 0 var(--ok); }
+  tr.k-deny td { background: rgba(240,97,109,.06); } tr.k-deny td:first-child { box-shadow: inset 4px 0 var(--bad); }
+  tr.k-unlock td.dt, tr.k-lock td.dt, tr.k-deny td.dt { color: var(--text); }
   .serialwrap { position: relative; }
   .diag { display: none; position: absolute; right: 0; top: calc(100% + 8px); width: 300px; max-width: calc(100vw - 32px); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 10; font-size: 13px; }
   .diag.show { display: block; }
@@ -90,6 +158,10 @@
     .card { padding: 14px 12px; }
     .grid-form { grid-template-columns: 1fr; }
     .users-wrap { overflow-x: auto; }
+    .status-card { grid-template-columns: auto 1fr; padding: 16px; } .status-side { grid-column: 1 / -1; }
+    .status-icon { width: 68px; height: 68px; font-size: 32px; } .status-title { font-size: 24px; }
+    .sess { grid-template-columns: 1fr auto; } .sess .arrow { display: none; } .sess .dur { grid-column: 1 / -1; justify-self: start; }
+    .spot .tm { display: none; } .spot .tt { font-size: 20px; }
   }
 </style>
 </head>
@@ -118,7 +190,29 @@
 </header>
 
 <main>
+  <section class="status-card" id="statusCard" data-color="grey">
+    <div class="status-icon" id="stIcon">⏳</div>
+    <div>
+      <div class="status-kicker">Door status</div>
+      <div class="status-title" id="stTitle">Loading…</div>
+      <div class="status-sub" id="stSub"></div>
+      <div class="relock" id="stRelock"><div class="bar"><i id="stBar"></i></div><small id="stBarText"></small></div>
+      <div class="status-note">Lock state is what the controller commanded the servo to do. There is no door/bolt sensor, so a jammed latch would not be detected.</div>
+    </div>
+    <div class="status-side">
+      <span class="k">Lock</span><b id="stDoor">—</b>
+      <span class="k">Connection</span><span id="stConn">—</span>
+      <span class="k">Controller</span><span id="stCtrl">—</span>
+      <span class="k">Last report</span><span id="stConfirm" class="muted">—</span>
+    </div>
+  </section>
+
   <div class="banner" id="lockoutBanner">🚨 Lockout active — 3 failed attempts in a row. Keypad and RFID are temporarily blocked.</div>
+
+  <section class="card sessions" style="margin-bottom:14px">
+    <h2>Door openings <small>each unlock and when it locked again</small></h2>
+    <div id="sessions"><div class="muted">No lock/unlock activity yet.</div></div>
+  </section>
 
   <section class="card">
     <h2>Activity log</h2>
@@ -166,6 +260,7 @@
 </main>
 
 <div id="toasts"></div>
+<div id="spotlight" title="Click to dismiss"></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -189,6 +284,10 @@ const TAGS = {
   DEVICE_BOOT: ['Device boot', 'b-muted'],
   DEVICE_ONLINE: ['Online', 'b-muted'],
   DEVICE_OFFLINE: ['Offline', 'b-muted'],
+  REMOTE_TIMEOUT: ['Remote failed', 'b-warn'],
+  STATE_RESYNC: ['Status update', 'b-info'],
+  CONTROLLER_LOST: ['Controller lost', 'b-bad'],
+  CONTROLLER_OK: ['Controller OK', 'b-muted'],
 };
 const tagLabel = (type) => (TAGS[type] || [type])[0];
 const tag = (type) => { const [t, c] = TAGS[type] || [type, 'b-muted']; return `<span class="badge ${c}">${esc(t)}</span>`; };
@@ -203,9 +302,43 @@ function details(e) {
     case 'DEVICE_BOOT': return 'Door lock started';
     case 'DEVICE_ONLINE': return 'Door lock is online';
     case 'DEVICE_OFFLINE': return 'Door lock stopped responding';
+    case 'REMOTE_TIMEOUT': return 'Remote command not confirmed by the lock';
+    case 'STATE_RESYNC': return 'Door status updated from the lock';
+    case 'CONTROLLER_LOST': return 'Lock controller stopped responding';
+    case 'CONTROLLER_OK': return 'Lock controller responding again';
     default: return String(e.type || '');
   }
 }
+
+// ---------- door events: one description used by the log, the alert and the timeline ----------
+// Says HOW the door changed (card, PIN, phone, timer) but never WHO: no names, no card UIDs.
+const HOW_UNLOCK = { RFID: 'Authorized RFID card', PIN: 'Correct PIN on keypad', APP: 'Remote unlock from phone' };
+const HOW_LOCK = { AUTO: 'Automatic relock', KEYPAD: 'Locked from keypad (A)', APP: 'Remote lock from phone' };
+const HOW_DENY = { RFID: 'Unauthorized RFID card', PIN: 'Wrong PIN on keypad', APP: 'Wrong PIN from phone' };
+function doorAfter(e) {
+  if (e.type === 'UNLOCK_SUCCESS') return 'UNLOCKED';
+  if (e.type === 'DOOR_LOCKED' || e.type === 'DEVICE_BOOT') return 'LOCKED';
+  if (e.type === 'STATE_RESYNC') return e.door_state || null;
+  return null;
+}
+function eventView(e) {
+  const att = e.attempt != null ? ` · attempt ${e.attempt}/3` : '';
+  switch (e.type) {
+    case 'UNLOCK_SUCCESS': return { kind: 'unlock', icon: '🔓', title: 'Door Unlocked', sub: HOW_UNLOCK[e.method] || 'Access granted' };
+    case 'DOOR_LOCKED': return { kind: 'lock', icon: '🔒', title: 'Door Locked', sub: HOW_LOCK[e.method] || 'Door locked' };
+    case 'DEVICE_BOOT': return { kind: 'lock', icon: '🔒', title: 'Door Locked', sub: 'Lock started up (servo set to locked)' };
+    case 'ACCESS_DENIED': return { kind: 'deny', icon: '🚫', title: 'Access Denied', sub: (HOW_DENY[e.method] || 'Access denied') + att };
+    case 'LOCKOUT': return { kind: 'deny', icon: '⛔', title: 'Locked Out', sub: '3 failed attempts · input blocked' };
+    case 'STATE_RESYNC':
+      if (doorAfter(e) === 'UNLOCKED') return { kind: 'unlock', icon: '🔓', title: 'Door Unlocked', sub: 'Status reported by the lock' };
+      if (doorAfter(e) === 'LOCKED') return { kind: 'lock', icon: '🔒', title: 'Door Locked', sub: 'Status reported by the lock' };
+      return null;
+    default: return null;
+  }
+}
+const evtCell = (v) => `<div class="evt"><span class="ei">${v.icon}</span><b>${esc(v.title)}</b></div>`;
+const clock = (e) => fmtTime(e).slice(-8);
+const dur = (sec) => sec < 60 ? `${Math.round(sec)}s` : sec < 3600 ? `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s` : `${Math.floor(sec / 3600)}h ${Math.floor(sec % 3600 / 60)}m`;
 
 // ---------- time (Asia/Jakarta, dd/mm HH:mm:ss) ----------
 const JKT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -239,14 +372,17 @@ function filters() {
 function matches(e) {
   const f = filters();
   // Search only the visible Event label and generic Details text.
-  if (f.q && !`${tagLabel(e.type)} ${details(e)}`.toLowerCase().includes(f.q.toLowerCase())) return false;
+  const v = eventView(e);
+  if (f.q && !`${tagLabel(e.type)} ${details(e)} ${v ? v.title + ' ' + v.sub : ''}`.toLowerCase().includes(f.q.toLowerCase())) return false;
   return true;
 }
 function rowHtml(e, fresh) {
-  return `<tr${fresh ? ' class="fresh"' : ''}>
+  const v = eventView(e);
+  const cls = [fresh ? 'fresh' : '', v ? 'k-' + v.kind : ''].filter(Boolean).join(' ');
+  return `<tr${cls ? ` class="${cls}"` : ''}>
     <td class="mono nowrap">${esc(fmtTime(e))}</td>
-    <td>${tag(e.type)}</td>
-    <td class="muted">${esc(details(e))}</td></tr>`;
+    <td>${v ? evtCell(v) : tag(e.type)}</td>
+    <td class="muted dt">${esc(v ? v.sub : details(e))}</td></tr>`;
 }
 const EMPTY_ROW = '<tr><td colspan="3" class="empty">No events yet — tap a card or enter a PIN.</td></tr>';
 const NOMATCH_ROW = '<tr><td colspan="3" class="empty">No events match these filters.</td></tr>';
@@ -283,6 +419,7 @@ function render() {
   body.innerHTML = shown.length ? shown.map((e) => rowHtml(e, false)).join('')
     : (!loaded.length ? EMPTY_ROW : NOMATCH_ROW);
   $('#btnMore').hidden = !moreAvailable;
+  renderSessions();
 }
 function prependEvent(e) {
   if (seenIds.has(e.id)) return;
@@ -293,6 +430,51 @@ function prependEvent(e) {
   if (body.querySelector('td.empty')) body.innerHTML = '';
   body.insertAdjacentHTML('afterbegin', rowHtml(e, true));
 }
+
+// ---------- door openings: pair each unlock with the lock that followed ----------
+function renderSessions() {
+  const changes = loaded.filter((e) => doorAfter(e)).slice().reverse();   // oldest first
+  const out = [];
+  let open = null;
+  for (const e of changes) {
+    if (doorAfter(e) === 'UNLOCKED') { if (!open) open = { u: e }; }
+    else if (open) { out.push({ ...open, l: e }); open = null; }
+  }
+  if (open) out.push(open);
+  const rows = out.reverse().slice(0, 5);
+  const el = $('#sessions');
+  if (!rows.length) { el.innerHTML = '<div class="muted">No lock/unlock activity yet.</div>'; return; }
+  el.innerHTML = rows.map((x, i) => {
+    const uv = eventView(x.u), lv = x.l && eventView(x.l);
+    // the newest session is only "still open" if the door really is unlocked now
+    const stillOpen = !x.l && i === 0 && status?.door?.state === 'UNLOCKED';
+    const end = x.l ? new Date(x.l.received_at) : new Date(serverNow());
+    const secs = Math.max(0, (end - new Date(x.u.received_at)) / 1000);
+    const lockSide = x.l
+      ? `<div class="side l"><span class="ico">🔒</span><div><div class="t">${esc(clock(x.l))} · Locked</div><div class="w">${esc(lv.sub)}</div></div></div>`
+      : stillOpen
+        ? `<div class="side l open"><span class="ico">⏳</span><div><div class="t" style="color:var(--accent)">Still unlocked</div><div class="w">waiting for the lock to relock</div></div></div>`
+        : `<div class="side l open"><span class="ico">❔</span><div><div class="t">No lock event received</div><div class="w">the "locked" message never arrived</div></div></div>`;
+    const durText = x.l ? 'open ' + dur(secs) : stillOpen ? 'open for ' + dur(secs) : 'unknown';
+    return `<div class="sess"><div class="side u"><span class="ico">🔓</span><div><div class="t">${esc(clock(x.u))} · Unlocked</div><div class="w">${esc(uv.sub)}</div></div></div>
+      <span class="arrow">→</span>${lockSide}<span class="dur ${stillOpen ? 'open' : ''}">${esc(durText)}</span></div>`;
+  }).join('');
+}
+
+// ---------- big alert for lock / unlock / denied ----------
+let spotTimer;
+function spotlight(e) {
+  const v = eventView(e);
+  if (!v) return;
+  const el = $('#spotlight');
+  el.innerHTML = `<div class="spot k-${v.kind}"><span class="ic">${v.icon}</span>
+    <div><div class="tt">${esc(v.title)}</div><div class="ss">${esc(v.sub)}</div></div>
+    <div class="tm"><b>${esc(clock(e))}</b>just now</div><span class="life"></span></div>`;
+  el.classList.add('show');
+  clearTimeout(spotTimer);
+  spotTimer = setTimeout(() => el.classList.remove('show'), 7000);
+}
+$('#spotlight').onclick = () => $('#spotlight').classList.remove('show');
 $('#btnMore').onclick = () => loadLog(true);
 let searchTimer;
 $('#fSearch').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 150); });
@@ -306,12 +488,76 @@ function setPill(id, cls, text) {
 async function loadStatus() {
   const s = await api('/api/stats');
   if (s.error) return;
-  setPill('#doorPill', s.doorState === 'UNLOCKED' ? 'warn' : 'ok', 'Door: ' + (s.doorState === 'UNLOCKED' ? 'Unlocked' : 'Locked'));
-  const d = (s.devices || []).slice().sort((a, b) => new Date(b.last_seen) - new Date(a.last_seen))[0];
-  setPill('#devicePill', d ? (d.online ? 'ok' : 'bad') : '', d ? `Device: ${d.online ? 'Online' : 'Offline'} · ${ago(d.last_seen)}` : 'Device: never connected');
-  $('#lockoutBanner').classList.toggle('show', !!s.lockedOut);
+  setStatus(s.status);
   $('#tgStatus').innerHTML = s.telegram ? '<span style="color:var(--ok)">Connected.</span> Alerts go to your Telegram chat.' : 'Not set up — add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to the .env file (see README).';
 }
+
+// ---------- door status card ----------
+let status = null, clockSkew = 0, liveOk = false, lastTitle = null;
+const serverNow = () => Date.now() + clockSkew;
+const secsUntil = (iso) => Math.ceil((new Date(iso) - serverNow()) / 1000);
+const HOW_NOW = { RFID: 'via RFID card', PIN: 'via keypad PIN', APP: 'from the phone', AUTO: 'automatically', KEYPAD: 'from the keypad', BOOT: 'at startup', SYNC: "(reported by the lock)" };
+function setStatus(st) {
+  if (!st) return;
+  status = st;
+  clockSkew = new Date(st.serverTime) - Date.now();
+  renderStatus();
+  renderSessions();
+}
+// colour priority: offline (grey) > denied / lockout (red) > unlocked (blue) > locked (green)
+function indicator(st) {
+  const d = st.device, door = st.door;
+  const known = door.state === 'UNLOCKED' ? 'Unlocked' : door.state === 'LOCKED' ? 'Locked' : 'unknown';
+  const how = door.method ? ' ' + (HOW_NOW[door.method] || '') : '';
+  const when = door.changedAt ? ` · ${ago(door.changedAt)}` : '';
+  if (!liveOk) return { color: 'grey', icon: '🔌', title: 'Dashboard disconnected', sub: `Reconnecting to the server… Last known: door ${known}.` };
+  if (!d) return { color: 'grey', icon: '📡', title: 'Device Offline', sub: 'The lock has never connected to this server.' };
+  if (!d.online) return { color: 'grey', icon: '📡', title: 'Device Offline', sub: `No contact since ${ago(d.lastSeen)}. Last known: door ${known}${when}.` };
+  if (d.controllerOk === false) return { color: 'grey', icon: '⚠️', title: 'Lock not responding', sub: `The NodeMCU is online but the Arduino is silent. Last known: door ${known}.` };
+  if (door.lockout) {
+    const left = door.lockoutUntil ? Math.max(0, secsUntil(door.lockoutUntil)) : null;
+    return { color: 'red', icon: '⛔', title: 'Locked Out', sub: `Too many failed attempts. Keypad, RFID and phone are blocked${left != null ? ` for ${left}s` : ''}. The door stays locked.` };
+  }
+  const den = st.lastDenied;
+  if (den && serverNow() - new Date(den.at) < st.deniedAlertSec * 1000)
+    return { color: 'red', icon: '🚫', title: 'Access Denied', sub: (HOW_DENY[den.method] || 'Failed attempt') + (den.attempt ? ` (attempt ${den.attempt}/3)` : '') + '. The door stays locked.' };
+  if (door.state === 'UNLOCKED') {
+    const left = door.autoLockAt ? secsUntil(door.autoLockAt) : null;
+    const late = left != null && left <= -10 ? ` · auto-lock was due ${-left}s ago, waiting for the lock to confirm` : '';
+    return { color: 'blue', icon: '🔓', title: 'Door Unlocked', sub: `Unlocked${how}${when}${late}` };
+  }
+  if (door.state === 'LOCKED') return { color: 'green', icon: '🔒', title: 'Door Locked', sub: `Locked${how}${when}` };
+  return { color: 'grey', icon: '❔', title: 'Door status unknown', sub: 'The lock has not reported a lock or unlock yet.' };
+}
+const PILL_DOT = { green: 'ok', blue: 'blue', red: 'bad', grey: '' };
+function renderStatus() {
+  if (!status) return;
+  const st = status, d = st.device, door = st.door;
+  const ind = indicator(st);
+  const card = $('#statusCard');
+  if (lastTitle && lastTitle !== ind.title) { card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
+  lastTitle = ind.title;
+  card.dataset.color = ind.color;
+  $('#stIcon').textContent = ind.icon;
+  $('#stTitle').textContent = ind.title;
+  $('#stSub').textContent = ind.sub;
+  const bar = ind.color === 'blue' && door.autoLockAt;
+  $('#stRelock').classList.toggle('show', !!bar);
+  if (bar) {
+    const left = Math.max(0, secsUntil(door.autoLockAt));
+    $('#stBar').style.width = Math.min(100, 100 * left / (st.autoLockSec || 30)) + '%';
+    $('#stBarText').textContent = left > 0 ? `Locks again automatically in ${left}s` : 'Locking…';
+  }
+  $('#stDoor').textContent = door.state === 'UNKNOWN' ? 'Unknown' : (door.state === 'UNLOCKED' ? '🔓 Unlocked' : '🔒 Locked') + (door.lockout ? ' (lockout)' : '');
+  $('#stConn').innerHTML = d ? (d.online ? `<span style="color:var(--ok)">Online</span> <span class="muted">· ${esc(ago(d.lastSeen))}</span>` : `<span class="muted">Offline · since ${esc(ago(d.lastSeen))}</span>`) : 'Never connected';
+  $('#stCtrl').innerHTML = !d || !d.online ? '<span class="muted">—</span>' : d.controllerOk === true ? '<span style="color:var(--ok)">Responding</span>' : d.controllerOk === false ? '<span style="color:var(--bad)">Not responding</span>' : '<span class="muted">Not reported (update firmware)</span>';
+  $('#stConfirm').textContent = door.confirmedAt ? `Confirmed by the lock ${ago(door.confirmedAt)}` : 'No live report';
+  const known = door.state === 'UNKNOWN' ? 'unknown' : door.state === 'UNLOCKED' ? 'Unlocked' : 'Locked';
+  setPill('#doorPill', PILL_DOT[ind.color], 'Door: ' + (ind.color === 'grey' ? `last known ${known}` : ind.title.replace(/^Door /, '')));
+  setPill('#devicePill', d ? (!d.online ? 'bad' : d.controllerOk === false ? 'warn' : 'ok') : '', d ? `Device: ${d.online ? 'Online' : 'Offline'} · ${ago(d.lastSeen)}` : 'Device: never connected');
+  $('#lockoutBanner').classList.toggle('show', !!door.lockout && !!d && d.online);
+}
+setInterval(() => { renderStatus(); if (status?.door?.state === 'UNLOCKED') renderSessions(); }, 1000);
 
 // ---------- serial link diagnostics ----------
 const SERIAL = {
@@ -390,16 +636,26 @@ function browserNotify(title, body) {
 // ---------- live stream ----------
 function connectLive() {
   const es = new EventSource('/api/stream', { withCredentials: true });
-  es.onopen = () => { setPill('#livePill', 'ok', 'Live'); loadLog(false); loadStatus(); };
-  es.onerror = () => setPill('#livePill', 'bad', 'Reconnecting…');
+  es.onopen = () => { liveOk = true; setPill('#livePill', 'ok', 'Live'); loadLog(false); loadStatus(); };
+  es.onerror = () => { liveOk = false; setPill('#livePill', 'bad', 'Reconnecting…'); renderStatus(); };
+  es.addEventListener('state', (m) => setStatus(JSON.parse(m.data)));
   es.addEventListener('door-event', (m) => {
     const e = JSON.parse(m.data);
     prependEvent(e);
-    if (e.type === 'UNLOCK_SUCCESS') { toast(`🔓 ${e.message}`, 'ok'); if (settings.notify_unlock === '1') browserNotify('Door unlocked', e.message); }
-    if (e.type === 'ACCESS_DENIED') { toast(`⚠️ ${e.message}`, 'warn'); if (settings.notify_denied === '1') browserNotify('Failed attempt', e.message); }
-    if (e.type === 'LOCKOUT') { toast('🚨 ' + e.message, 'bad'); if (settings.notify_lockout === '1') browserNotify('SECURITY ALERT — lockout', e.message); }
-    if (e.type === 'DEVICE_OFFLINE') { toast('📡 ' + e.message, 'warn'); if (settings.notify_offline === '1') browserNotify('Door lock offline', e.message); }
-    loadStatus(); loadDiagnostics();
+    renderSessions();
+    const v = eventView(e);
+    // generic text only: e.message names the user, so it is never shown
+    if (v && (['UNLOCK_SUCCESS', 'DOOR_LOCKED', 'ACCESS_DENIED', 'LOCKOUT'].includes(e.type) || doorAfter(e))) spotlight(e);
+    if (e.type === 'UNLOCK_SUCCESS' && settings.notify_unlock === '1') browserNotify('Door unlocked', v.sub);
+    if (e.type === 'ACCESS_DENIED' && settings.notify_denied === '1') browserNotify('Access denied', v.sub);
+    if (e.type === 'LOCKOUT' && settings.notify_lockout === '1') browserNotify('SECURITY ALERT — lockout', v.sub);
+    if (e.type === 'DEVICE_OFFLINE' || e.type === 'CONTROLLER_LOST') { toast('📡 ' + details(e), 'warn'); if (settings.notify_offline === '1') browserNotify('Door lock not responding', details(e)); }
+    if (e.type === 'REMOTE_TIMEOUT') toast('⚠️ ' + details(e), 'warn');
+    loadDiagnostics();
+  });
+  es.addEventListener('command', (m) => {
+    const c = JSON.parse(m.data);
+    if (c.status === 'pending') toast(`📱 Remote ${c.kind} requested, waiting for the lock…`);
   });
   es.addEventListener('device', () => { loadStatus(); loadDiagnostics(); });
   es.addEventListener('reset', () => refreshAll());

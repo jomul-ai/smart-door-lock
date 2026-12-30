@@ -54,7 +54,8 @@ const int UNLOCKED_POSITION = 120;
 // This default UID is the one in the working code you supplied.
 struct AuthorizedCard { const char* uid; const char* name; };
 const AuthorizedCard AUTHORIZED_CARDS[] = {
-  { "CB746353", "Authorized User" }
+  { "CB746353", "User 1" },
+  { "XXXXXXXX", "User 2" }   // <-- replace with your second card's UID
 };
 const byte CARD_COUNT = sizeof(AUTHORIZED_CARDS) / sizeof(AUTHORIZED_CARDS[0]);
 
@@ -84,6 +85,8 @@ enum DoorState { IDLE, UNLOCKED, LOCKED_OUT };
 DoorState doorState = IDLE;
 unsigned long stateStarted = 0;
 unsigned long lastScreenUpdate = 0;
+unsigned long lastStateReport = 0;
+const unsigned long STATE_REPORT_MS = 5000UL;
 byte failedAttempts = 0;
 char enteredPIN[PIN_LENGTH + 1] = "";
 byte pinLength = 0;
@@ -156,12 +159,32 @@ void sendCommandResult(unsigned long id, const char* result, int attempt = 0) {
   Serial.println();
 }
 
+// Tells the NodeMCU what the lock is doing right now, e.g. "STATE:UNLOCKED:24"
+// (state + seconds left). Sent after every change and every 5 s, so the server can
+// correct the dashboard if an event was lost, and can tell this board is alive.
+// It reports the servo command, not a sensor reading.
+void reportState() {
+  unsigned long elapsed = millis() - stateStarted;
+  Serial.print(F("STATE:"));
+  if (doorState == UNLOCKED) {
+    Serial.print(F("UNLOCKED:"));
+    Serial.println(elapsed >= UNLOCK_DURATION ? 0UL : (UNLOCK_DURATION - elapsed + 999) / 1000);
+  } else if (doorState == LOCKED_OUT) {
+    Serial.print(F("LOCKOUT:"));
+    Serial.println(elapsed >= LOCKOUT_MS ? 0UL : (LOCKOUT_MS - elapsed + 999) / 1000);
+  } else {
+    Serial.println(F("LOCKED"));
+  }
+  lastStateReport = millis();
+}
+
 // ===================== DOOR ACTIONS =====================
 void lockDoor(const char* method, const char* user = "") {
   doorServo.write(LOCKED_POSITION);
   doorState = IDLE;
   clearPIN();
   sendEvent("DOOR_LOCKED", method, "", user, 0, 0);
+  reportState();
   lcdLine(0, "Door locked");
   lcdLine(1, "Access secured");
   delay(700);
@@ -180,7 +203,8 @@ void grantAccess(const char* method, const char* uid, const char* user) {
   char welcome[17];
   snprintf(welcome, sizeof(welcome), "Welcome %.9s", user[0] ? user : "User");
   lcdLine(1, welcome);
-  sendEvent("UNLOCK_SUCCESS", method, uid, user, 0, 0);
+  sendEvent("UNLOCK_SUCCESS", method, uid, user, 0, UNLOCK_DURATION / 1000);
+  reportState();
 }
 
 void denyAccess(const char* method, const char* uid = "") {
@@ -194,6 +218,7 @@ void denyAccess(const char* method, const char* uid = "") {
     stateStarted = millis();
     lastScreenUpdate = 0;
     sendEvent("LOCKOUT", method, uid, "", failedAttempts, LOCKOUT_MS / 1000);
+    reportState();
     lcdLine(0, "!! LOCKED OUT !!");
     lcdLine(1, "Wait 30 seconds");
   } else {
@@ -220,7 +245,7 @@ void checkRFID() {
   if (doorState != IDLE) return;
 
   for (byte i = 0; i < CARD_COUNT; i++) {
-    if (strcmp(uid, AUTHORIZED_CARDS[i].uid) == 0) {
+    if (strcasecmp(uid, AUTHORIZED_CARDS[i].uid) == 0) {
       grantAccess("RFID", uid, AUTHORIZED_CARDS[i].name);
       return;
     }
@@ -307,6 +332,7 @@ void handleRemoteCommand(char* command) {
     }
     if (doorState == UNLOCKED) {
       stateStarted = millis();
+      reportState();
       sendCommandResult(id, "OK");
       return;
     }
@@ -379,12 +405,14 @@ void setup() {
 
   delay(500);
   sendEvent("DEVICE_BOOT");
+  reportState();
   showHomeScreen();
 }
 
 // ===================== MAIN LOOP =====================
 void loop() {
   readESP();
+  if (millis() - lastStateReport >= STATE_REPORT_MS) reportState();
 
   if (doorState == UNLOCKED) {
     if (millis() - stateStarted >= UNLOCK_DURATION) {
@@ -402,6 +430,7 @@ void loop() {
       failedAttempts = 0;
       doorState = IDLE;
       sendEvent("LOCKOUT_END");
+      reportState();
       showHomeScreen();
     } else if (millis() - lastScreenUpdate >= 500) {
       unsigned long secondsLeft = (LOCKOUT_MS - elapsed + 999) / 1000;
